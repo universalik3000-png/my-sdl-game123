@@ -1,0 +1,32 @@
+name: Android build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Download SDL2
+        run: |
+          curl -L -o sdl.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz
+          tar xzf sdl.tar.gz
+      - name: Prepare Android project
+        run: |
+          cp -r SDL2-2.32.10/android-project app-project
+          cp -r SDL2-2.32.10 app-project/app/jni/SDL
+          cp main.cpp app-project/app/jni/src/main.cpp
+          sed -i 's|<SDL2/SDL.h>|<SDL.h>|' app-project/app/jni/src/main.cpp
+          sed -i 's|YourSourceHere.c|main.cpp|' app-project/app/jni/src/Android.mk
+      - name: Build APK
+        working-directory: app-project
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-apk
+          path: app-project/app/build/outputs/apk/debug/*.apk
